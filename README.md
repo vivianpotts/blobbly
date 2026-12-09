@@ -9,6 +9,4 @@ Open `index.html` in a web browser. On macOS, you can double-click the file in F
 open index.html
 ```
 
-No Python or extra packages are needed for the browser version. Click Start rescue to meet the quest guide, then click astronauts to rescue them.
-
-The original Python version is still in `blobby.py`.
+No Python or extra packages are needed for the browser version!!
