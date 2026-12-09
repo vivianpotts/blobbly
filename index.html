@@ -189,7 +189,7 @@
           "I didn't think anyone could keep up.",
           "Here! Take my stone!",
         ],
-        returnLines: ["8 stones down. Just a little farther."],
+        returnLines: ["Seven stones down. Just a little farther."],
       },
       {
         name: "Ra",
@@ -198,16 +198,32 @@
         whole: "rawhole copy.png",
         introLines: [
           "At last, some help!",
-          "My last pieces are racing through the dark.",
+          "My pieces are racing through the dark.",
           "Catch every one, and I'll give you my stone.",
           "Ready? Don't let them get away!",
         ],
         completionLines: [
           "Incredible—you found every piece.",
           "You helped all the others too.",
-          "Take my stone, and finish your journey.",
+          "You did it! Take my stone.",
         ],
-        returnLines: ["That's all the stones! We can finally go home."],
+        returnLines: ["Eight stones down. One last friend to go."],
+      },
+      {
+        name: "D",
+        image: "d.png",
+        piece: "dbit.png",
+        whole: "dwhole.png",
+        collectionTarget: 15,
+        introLines: [
+          "You made it all the way to me!",
+          "Catch all fifteen pieces, and I'll give you my stone.",
+        ],
+        completionLines: [
+          "Every piece is back where it belongs.",
+          "Take my stone, and finish your journey."
+        ],
+        returnLines: ["All nine stones are gathered. We're finally free!"],
       },
     ];
     const dialogues = {
@@ -228,9 +244,9 @@
           "You are lost.",
           "The Dark Realm has consumed you.",
           "Let me help you...",
-          "Find the other 9 blobs.",
+          "Find the other 10 blobs.",
           "Help them regather their scattered stones.",
-          "Once you collect all 9 stones...",
+          "Once you collect all 10 stones...",
           "make your way home.",
           "Hurry on before the darkness consumes you.",
         ],
@@ -307,14 +323,20 @@
         return;
       }
 
+      const character = characterRounds[currentRoundIndex];
       const collectible = document.createElement("img");
       collectible.className = "collectible";
-      collectible.src = characterRounds[currentRoundIndex].piece;
-      collectible.alt = `Collect a piece from ${characterRounds[currentRoundIndex].name}`;
+      collectible.src = character.piece;
+      collectible.alt = `Collect a piece from ${character.name}`;
       collectible.setAttribute("role", "button");
       collectible.tabIndex = 0;
       collectible.style.top = `${90 + Math.random() * Math.max(0, window.innerHeight - 180)}px`;
-      collectible.style.setProperty("--flight-duration", `${6 - difficultyTier + Math.random() * 2}s`);
+      const [minimumFlightDuration, maximumFlightDuration] = character.flightDurationRange || [
+        6 - difficultyTier,
+        8 - difficultyTier,
+      ];
+      const flightDuration = minimumFlightDuration + Math.random() * (maximumFlightDuration - minimumFlightDuration);
+      collectible.style.setProperty("--flight-duration", `${flightDuration}s`);
 
       function collect() {
         if (!collectible.isConnected || collectedCount >= collectionTarget) {
@@ -355,7 +377,7 @@
         startCountdown();
       }
       difficultyTier = Math.floor(currentRoundIndex / 2);
-      collectionTarget = 5 + difficultyTier * 2;
+      collectionTarget = characterRounds[currentRoundIndex].collectionTarget ?? (5 + difficultyTier * 2);
       const spawnInterval = Math.max(500, 1400 - difficultyTier * 200);
       collectionCounter.textContent = `0/${collectionTarget}`;
       collectedCount = 0;
