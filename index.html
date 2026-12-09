@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blobbly</title>
+</head>
+<body>
+  <h1>Blobbly</h1>
+  <h2>A player must traverse the eternal darkness and collect sparks to exit the realm. The player can escape only with the help of friends along the way!!</h2>
+  <button id="play-button" type="button">Play Now</button>
+  <button id="quit-button" type="button" aria-label="Quit and return to the main screen">Quit</button>
+  <div id="game-timer" role="timer" aria-label="Time remaining" hidden>3:30</div>
+  <div id="darkness-overlay" aria-hidden="true" hidden></div>
+  <div id="game-over-screen" role="dialog" aria-modal="true" aria-labelledby="game-over-message" hidden>
+    <div class="game-over-content">
+      <p id="game-over-message">The darkness consumed you. Retry?</p>
+      <button id="retry-button" type="button">Retry</button>
+    </div>
+  </div>
+  <div id="victory-screen" role="status" aria-live="polite" hidden>
+    <p>You've escaped the dark realm!! Congrats!!</p>
+  </div>
+  <div id="dialogue" class="dialogue" role="button" tabindex="0" aria-label="Continue dialogue" hidden>
+    <span id="dialogue-text"></span>
+  </div>
+  <div id="god-dialogue" class="dialogue" role="button" tabindex="0" aria-label="Continue dialogue" hidden>
+    <div class="god-image-wrap">
+      <img id="god-image" src="god.png" alt="God">
+    </div>
+    <span id="god-dialogue-text"></span>
+  </div>
+  <div id="player-dialogue" class="dialogue" role="button" tabindex="0" aria-label="Continue dialogue" hidden>
+    <div class="player-image-wrap">
+      <img class="player-image" src="player.png" alt="Player">
+    </div>
+    <span id="player-dialogue-text"></span>
+  </div>
+  <div id="character-dialogue" class="dialogue" role="button" tabindex="0" aria-label="Continue dialogue" hidden>
+    <div class="character-image-wrap">
+      <img id="character-image" src="n.png" alt="N">
+    </div>
+    <span id="character-dialogue-text"></span>
+  </div>
+  <div id="collection-game" hidden>
+    <div id="collection-counter" aria-live="polite">0/5</div>
+    <div id="collectible-layer" aria-label="Collect the flying pieces"></div>
+  </div>
+  <div id="player-return-dialogue" class="dialogue" role="button" tabindex="0" aria-label="Continue dialogue" hidden>
+    <div class="whole-image-wrap">
+      <img id="whole-image" class="whole-image" src="nwhole.png" alt="Restored N">
+    </div>
+    <div class="player-image-wrap">
+      <img class="player-image" src="player.png" alt="Player">
+    </div>
+    <span id="player-return-dialogue-text"></span>
+  </div>
+  <script>
+    const playButton = document.querySelector("#play-button");
+    const quitButton = document.querySelector("#quit-button");
+    const retryButton = document.querySelector("#retry-button");
+    const collectionGame = document.querySelector("#collection-game");
+    const collectionCounter = document.querySelector("#collection-counter");
+    const collectibleLayer = document.querySelector("#collectible-layer");
+    const gameTimerDisplay = document.querySelector("#game-timer");
+    const darknessOverlay = document.querySelector("#darkness-overlay");
+    const gameOverScreen = document.querySelector("#game-over-screen");
+    const victoryScreen = document.querySelector("#victory-screen");
+    const GAME_DURATION_SECONDS = 210;
+    const characterRounds = [
+      {
+        name: "A",
+        image: "a.png",
+        piece: "abit.png",
+        whole: "awhole.png",
+        glow: "rgba(255, 148, 172, 0.62)",
+        introLines: [
+          "HEY",
+          "YOU",
+          "Are you going to help me or what??",
+          "I need you to catch all those pieces?!",
+          "Just move your mouse an click them as they come by.",
+          "If you're lucky enough to grab them all, I'll give you my stone!",
+        ],
+        completionLines: [
+          "Oh thank god you got them all!",
+          "Thanks!",
+          "Well a promise is a promise.",
+          "Here's my stone now that it's all put back together.",
+        ],
+        returnLines: ["Thanks! I'm one step closer to getting out of here!"],
+      },
+      {
+        name: "L",
+        image: "l.png",
+        piece: "lbit.png",
+        whole: "lwhole.png",
+        glow: "rgba(248, 143, 81, 0.62)",
+        introLines: [
+          "So you're pretty good at this I hear.",
+          "Want to help me next?",
+          "Tell you what.",
+          "I'll make the same deal.",
+        ],
+        completionLines: [
+          "Wow.",
+          "I'm kinda suprised you got all the pieces.",
+          "Well, heres my stone! Good Luck",
+        ],
+        returnLines: [
+          "Wow. Two stones already.",
+          "We are sure on a roll!!",
+        ],
+      },
+      {
+        name: "N",
+        image: "n.png",
+        piece: "nbit.png",
+        whole: "nwhole.png",
+        introLines: [
+          "Oh! A visitor!",
+          "My pieces blew all over the place.",
+          "Do you think you could catch them for me?",
+          "I'll share my stone with you if you can get them all.",
+        ],
+        completionLines: [
+          "You caught every last piece!",
+          "I thought I'd never find them all.",
+          "Here, take my stone. You earned it.",
+        ],
+        returnLines: ["The stone is safe. On to the next!"],
+      },
+      {
+        name: "O",
+        image: "o.png",
+        piece: "obit.png",
+        whole: "owhole.png",
+        introLines: [
+          "Wait—you're here to help?",
+          "I lost my pieces in the dark.",
+          "Please catch them before they disappear!",
+        ],
+        completionLines: [
+          "You got every piece!",
+          "Take my stone, with thanks.",
+        ],
+        returnLines: ["I need to keep moving."],
+      },
+      {
+        name: "B",
+        image: "b.png",
+        piece: "bbit.png",
+        whole: "bwhole.png",
+        introLines: [
+          "Hey! I could use a hand.",
+        ],
+        completionLines: [
+          "That's all of them!",
+          "I knew I could count on you.",
+          "Here's my stone.",
+        ],
+        returnLines: ["5 stones collected. The darkness sure is getting thicker."],
+      },
+      {
+        name: "An",
+        image: "an.png",
+        piece: "anbit.png",
+        whole: "anwhole.png",
+        introLines: [
+          "You sure took your time getting here.",
+        ],
+        completionLines: [
+          "Thanks for your help.",
+          "Here, catch.",
+        ],
+        returnLines: ["Another stone! The path ahead looks brighter."],
+      },
+      {
+        name: "R",
+        image: "r.png",
+        piece: "rbit.png",
+        whole: "rwhole.png",
+        introLines: [
+          "Keep your eyes open!! My pieces move fast.",
+        ],
+        completionLines: [
+          "You caught them all!",
+          "I didn't think anyone could keep up.",
+          "Here! Take my stone!",
+        ],
+        returnLines: ["8 stones down. Just a little farther."],
+      },
+      {
+        name: "Ra",
+        image: "ra.png",
+        piece: "rabit copy.png",
+        whole: "rawhole copy.png",
+        introLines: [
+          "At last, some help! I'm Ra.",
+          "My last pieces are racing through the dark.",
+          "Catch every one, and I'll give you my stone.",
+          "Ready? Don't let them get away!",
+        ],
+        completionLines: [
+          "Incredible—you found every piece.",
+          "You helped all the others too.",
+          "Take my stone, and finish your journey.",
+        ],
+        returnLines: ["That's all the stones! We can finally go home."],
+      },
+    ];
+    const dialogues = {
+      opening: {
+        box: document.querySelector("#dialogue"),
+        text: document.querySelector("#dialogue-text"),
+        lines: [
+          "What?",
+          "Where am I?",
+          "Why can't I see anything?",
+          "HELLO?!",
+        ],
+      },
+      god: {
+        box: document.querySelector("#god-dialogue"),
+        text: document.querySelector("#god-dialogue-text"),
+        lines: [
+          "You are lost.",
+          "The Dark Realm has consumed you.",
+          "Let me help you...",
+          "Find the other 9 blobs.",
+          "Help them regather their scattered stones.",
+          "Once you collect all 9 stones...",
+          "make your way home.",
+          "Hurry on before the darkness consumes you.",
+        ],
+      },
+      player: {
+        box: document.querySelector("#player-dialogue"),
+        text: document.querySelector("#player-dialogue-text"),
+        lines: ["I better hurry."],
+      },
+      character: {
+        box: document.querySelector("#character-dialogue"),
+        text: document.querySelector("#character-dialogue-text"),
+        lines: [],
+      },
+      playerReturn: {
+        box: document.querySelector("#player-return-dialogue"),
+        text: document.querySelector("#player-return-dialogue-text"),
+        lines: [],
+      },
+    };
+    let activeDialogue = dialogues.opening;
+    let dialogueIndex = -1;
+    let typingTimer = null;
+    let currentLine = "";
+    let collectedCount = 0;
+    let spawnTimer = null;
+    let collectionTarget = 5;
+    let difficultyTier = 0;
+    let currentRoundIndex = 0;
+    let characterDialoguePhase = "intro";
+    let remainingSeconds = GAME_DURATION_SECONDS;
+    let countdownTimer = null;
+    const characterImage = document.querySelector("#character-image");
+    const wholeImage = document.querySelector("#whole-image");
+
+    function startDialogue(dialogue) {
+      Object.values(dialogues).forEach((sequence) => {
+        sequence.box.hidden = true;
+      });
+      activeDialogue = dialogue;
+      activeDialogue.box.hidden = false;
+      showDialogue(0);
+    }
+
+    function showDialogue(index) {
+      dialogueIndex = index;
+      currentLine = activeDialogue.lines[index];
+      let characterIndex = 0;
+      activeDialogue.text.textContent = "";
+      typingTimer = window.setInterval(() => {
+        characterIndex += 1;
+        activeDialogue.text.textContent = currentLine.slice(0, characterIndex);
+        if (characterIndex >= currentLine.length) {
+          window.clearInterval(typingTimer);
+          typingTimer = null;
+        }
+      }, 35);
+    }
+
+    function startCharacterRound() {
+      const character = characterRounds[currentRoundIndex];
+      characterImage.src = character.image;
+      characterImage.alt = character.name;
+      wholeImage.src = character.whole;
+      wholeImage.alt = `Restored ${character.name}`;
+      document.querySelector(".character-image-wrap").style.setProperty("--character-glow", character.glow || "rgba(157, 176, 255, 0.62)");
+      characterDialoguePhase = "intro";
+      dialogues.character.lines = character.introLines;
+      startDialogue(dialogues.character);
+    }
+
+    function spawnCollectible() {
+      if (collectedCount >= collectionTarget) {
+        return;
+      }
+
+      const collectible = document.createElement("img");
+      collectible.className = "collectible";
+      collectible.src = characterRounds[currentRoundIndex].piece;
+      collectible.alt = `Collect a piece from ${characterRounds[currentRoundIndex].name}`;
+      collectible.setAttribute("role", "button");
+      collectible.tabIndex = 0;
+      collectible.style.top = `${90 + Math.random() * Math.max(0, window.innerHeight - 180)}px`;
+      collectible.style.setProperty("--flight-duration", `${6 - difficultyTier + Math.random() * 2}s`);
+
+      function collect() {
+        if (!collectible.isConnected || collectedCount >= collectionTarget) {
+          return;
+        }
+
+        collectedCount += 1;
+        collectionCounter.textContent = `${collectedCount}/${collectionTarget}`;
+        collectible.remove();
+
+        if (collectedCount === collectionTarget) {
+          window.clearInterval(spawnTimer);
+          spawnTimer = null;
+          collectibleLayer.replaceChildren();
+          collectionGame.hidden = true;
+          characterDialoguePhase = "complete";
+          dialogues.character.lines = characterRounds[currentRoundIndex].completionLines;
+          startDialogue(dialogues.character);
+        }
+      }
+
+      collectible.addEventListener("click", collect);
+      collectible.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          collect();
+        }
+      });
+      collectible.addEventListener("animationend", () => collectible.remove());
+      collectibleLayer.append(collectible);
+    }
+
+    function startCollectionGame() {
+      Object.values(dialogues).forEach((sequence) => {
+        sequence.box.hidden = true;
+      });
+      if (currentRoundIndex === 0 && countdownTimer === null) {
+        startCountdown();
+      }
+      difficultyTier = Math.floor(currentRoundIndex / 2);
+      collectionTarget = 5 + difficultyTier * 2;
+      const spawnInterval = Math.max(500, 1400 - difficultyTier * 200);
+      collectionCounter.textContent = `0/${collectionTarget}`;
+      collectedCount = 0;
+      collectionGame.hidden = false;
+      spawnCollectible();
+      spawnTimer = window.setInterval(spawnCollectible, spawnInterval);
+    }
+
+    function updateCountdownDisplay() {
+      const minutes = Math.floor(remainingSeconds / 60);
+      const seconds = String(remainingSeconds % 60).padStart(2, "0");
+      gameTimerDisplay.textContent = `${minutes}:${seconds}`;
+      darknessOverlay.style.opacity = String(0.82 * (1 - remainingSeconds / GAME_DURATION_SECONDS));
+    }
+
+    function startCountdown() {
+      remainingSeconds = GAME_DURATION_SECONDS;
+      updateCountdownDisplay();
+      gameTimerDisplay.hidden = false;
+      darknessOverlay.hidden = false;
+      countdownTimer = window.setInterval(() => {
+        remainingSeconds = Math.max(0, remainingSeconds - 1);
+        updateCountdownDisplay();
+        if (remainingSeconds <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function stopCountdown() {
+      if (countdownTimer !== null) {
+        window.clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    }
+
+    function endGame() {
+      stopCountdown();
+      if (typingTimer !== null) {
+        window.clearInterval(typingTimer);
+        typingTimer = null;
+      }
+      if (spawnTimer !== null) {
+        window.clearInterval(spawnTimer);
+        spawnTimer = null;
+      }
+      Object.values(dialogues).forEach((sequence) => {
+        sequence.box.hidden = true;
+      });
+      collectionGame.hidden = true;
+      collectibleLayer.replaceChildren();
+      gameTimerDisplay.hidden = true;
+      darknessOverlay.hidden = true;
+      victoryScreen.hidden = true;
+      gameOverScreen.hidden = false;
+    }
+
+    function finishGame() {
+      stopCountdown();
+      gameTimerDisplay.hidden = true;
+      darknessOverlay.hidden = true;
+      gameOverScreen.hidden = true;
+      victoryScreen.classList.remove("visible");
+      victoryScreen.hidden = false;
+      window.requestAnimationFrame(() => {
+        victoryScreen.classList.add("visible");
+      });
+    }
+
+    function resetGameState() {
+      stopCountdown();
+      if (typingTimer !== null) {
+        window.clearInterval(typingTimer);
+        typingTimer = null;
+      }
+      if (spawnTimer !== null) {
+        window.clearInterval(spawnTimer);
+        spawnTimer = null;
+      }
+
+      Object.values(dialogues).forEach((sequence) => {
+        sequence.box.hidden = true;
+        sequence.text.textContent = "";
+      });
+      collectionGame.hidden = true;
+      collectibleLayer.replaceChildren();
+      collectionCounter.textContent = "0/5";
+      gameTimerDisplay.textContent = "3:30";
+      gameTimerDisplay.hidden = true;
+      darknessOverlay.style.opacity = "0";
+      darknessOverlay.hidden = true;
+      gameOverScreen.hidden = true;
+      victoryScreen.classList.remove("visible");
+      victoryScreen.hidden = true;
+      document.body.classList.remove("game-started");
+      activeDialogue = dialogues.opening;
+      dialogueIndex = -1;
+      currentLine = "";
+      collectedCount = 0;
+      collectionTarget = 5;
+      difficultyTier = 0;
+      currentRoundIndex = 0;
+      characterDialoguePhase = "intro";
+    }
+
+    function returnToMainScreen() {
+      resetGameState();
+      playButton.focus();
+    }
+
+    function retryGame() {
+      resetGameState();
+      document.body.classList.add("game-started");
+      startDialogue(dialogues.opening);
+    }
+
+    function advanceDialogue() {
+      if (typingTimer !== null) {
+        window.clearInterval(typingTimer);
+        typingTimer = null;
+        activeDialogue.text.textContent = currentLine;
+      } else if (dialogueIndex < activeDialogue.lines.length - 1) {
+        showDialogue(dialogueIndex + 1);
+      } else if (activeDialogue === dialogues.opening) {
+        startDialogue(dialogues.god);
+      } else if (activeDialogue === dialogues.god) {
+        startDialogue(dialogues.player);
+      } else if (activeDialogue === dialogues.player) {
+        startCharacterRound();
+      } else if (activeDialogue === dialogues.character && characterDialoguePhase === "intro") {
+        startCollectionGame();
+      } else if (activeDialogue === dialogues.character) {
+        dialogues.playerReturn.lines = characterRounds[currentRoundIndex].returnLines;
+        startDialogue(dialogues.playerReturn);
+      } else if (activeDialogue === dialogues.playerReturn) {
+        currentRoundIndex += 1;
+        if (currentRoundIndex < characterRounds.length) {
+          startCharacterRound();
+        } else {
+          activeDialogue.box.hidden = true;
+          finishGame();
+        }
+      } else {
+        activeDialogue.box.hidden = true;
+      }
+    }
+
+    playButton.addEventListener("click", () => {
+      document.body.classList.add("game-started");
+      startDialogue(dialogues.opening);
+    });
+    quitButton.addEventListener("click", returnToMainScreen);
+    retryButton.addEventListener("click", retryGame);
+
+    Object.values(dialogues).forEach((sequence) => {
+      sequence.box.addEventListener("click", advanceDialogue);
+      sequence.box.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          advanceDialogue();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
+
+<style>
+  body {
+    background-color: black;
+  }
+  h1 {
+    color: white;
+    text-align: center;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 100px;
+    margin: 0 0 8px;
+  }
+  h2 {
+    color: white;
+    text-align: center;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 10px;
+    margin: 0;
+  }
+  button {
+    display: block;
+    margin: 20px auto 0;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  #quit-button {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 21;
+    display: none;
+    margin: 0;
+  }
+  #game-timer {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 10;
+    color: white;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: clamp(24px, 4vw, 36px);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  #darkness-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    background: black;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s linear;
+  }
+  #game-over-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: black;
+    color: white;
+    text-align: center;
+  }
+  #game-over-screen[hidden] {
+    display: none;
+  }
+  #victory-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: white;
+    color: black;
+    opacity: 0;
+    text-align: center;
+    transition: opacity 2s ease;
+  }
+  #victory-screen.visible {
+    opacity: 1;
+  }
+  #victory-screen[hidden] {
+    display: none;
+  }
+  #victory-screen p {
+    max-width: 90vw;
+    padding: 24px;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: clamp(28px, 5vw, 48px);
+  }
+  .game-over-content {
+    padding: 24px;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: clamp(24px, 4vw, 36px);
+  }
+  #retry-button {
+    margin: 20px auto 0;
+  }
+  body.game-started > h1,
+  body.game-started > h2,
+  body.game-started > #play-button {
+    display: none;
+  }
+  body.game-started > #quit-button {
+    display: block;
+  }
+  .dialogue {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 20px;
+    padding: 24px;
+    color: white;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: clamp(24px, 4vw, 36px);
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .god-image-wrap {
+    position: relative;
+    width: min(220px, 40vw);
+    height: min(220px, 40vw);
+    display: grid;
+    place-items: center;
+  }
+  .god-image-wrap::before {
+    content: "";
+    position: absolute;
+    inset: -24px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(237, 239, 249, 0.62), rgba(157, 176, 255, 0) 72%);
+    filter: blur(14px);
+  }
+  #god-image {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 18px rgba(215, 224, 255, 0.8));
+  }
+  .character-image-wrap {
+    position: relative;
+    width: min(220px, 40vw);
+    height: min(220px, 40vw);
+    display: grid;
+    place-items: center;
+  }
+  .character-image-wrap::before {
+    content: "";
+    position: absolute;
+    inset: -24px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--character-glow, rgba(157, 176, 255, 0.62)), transparent 72%);
+    filter: blur(14px);
+  }
+  #character-image {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 18px rgba(215, 224, 255, 0.8));
+  }
+
+  .whole-image-wrap {
+    position: relative;
+    width: min(220px, 40vw);
+    height: min(220px, 40vw);
+    display: grid;
+    place-items: center;
+  }
+  .whole-image-wrap::before {
+    content: "";
+    position: absolute;
+    inset: -24px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(237, 239, 249, 0.62), rgba(157, 176, 255, 0) 72%);
+    filter: blur(14px);
+  }
+  .whole-image {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 18px rgba(215, 224, 255, 0.8));
+  }
+  .player-image-wrap {
+    position: absolute;
+    right: -170px;
+    bottom: -170px;
+    width: min(500px, 70vw);
+    height: min(500px, 70vw);
+    display: grid;
+    place-items: center;
+  }
+  .player-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 18px rgba(158, 228, 255, 0.8));
+  }
+  #player-dialogue:not([hidden]) {
+    display: block;
+  }
+  #player-dialogue[hidden] {
+    display: none;
+  }
+  .dialogue[hidden] {
+    display: none;
+  }
+  #player-dialogue-text {
+    position: absolute;
+    top: 40%;
+    left: 50%;
+    width: min(90vw, 1000px);
+    transform: translate(-50%, -50%);
+  }
+  #player-return-dialogue-text {
+    position: absolute;
+    top: 18%;
+    left: 50%;
+    width: min(90vw, 1000px);
+    transform: translate(-50%, -50%);
+  }
+  #collection-game {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+  }
+  #collection-counter {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    color: white;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: clamp(24px, 4vw, 36px);
+  }
+  #collectible-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  .collectible {
+    position: fixed;
+    left: 0;
+    width: min(90px, 18vw);
+    height: min(90px, 18vw);
+    object-fit: contain;
+    cursor: pointer;
+    pointer-events: auto;
+    user-select: none;
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.65));
+    animation: collect-fly var(--flight-duration, 6s) linear forwards;
+  }
+  .collectible:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 4px;
+  }
+  @keyframes collect-fly {
+    from {
+      transform: translateX(-120px) rotate(0deg);
+    }
+    to {
+      transform: translateX(calc(100vw + 120px)) rotate(360deg);
+    }
+  }
+</style>
